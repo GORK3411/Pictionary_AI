@@ -6,7 +6,7 @@ class PictionaryGuesser(ABC):
     def __init__(self,classes):
         self._classes = list(classes)
     @abstractmethod
-    def fit(self,X_train ,y_train ,X_val ,y_val):
+    def fit(self,X_train ,y_train ,X_val:None ,y_val:None):
         pass
 
     def predict(self, drawings: torch.Tensor):
@@ -38,3 +38,17 @@ class PictionaryGuesser(ABC):
         probs = self.predict_proba(drawing.unsqueeze(0))[0]
         values, idx = probs.topk(n)
         return {self._classes[i]: v for i, v in zip(idx.tolist(), values.tolist())}
+
+    def score_dict(self, X_test, y_test, X_completeness):
+        probabilities = self.predict_proba(X_test)
+        predicted = torch.argmax(probabilities, dim=1)
+        correct = (predicted == torch.as_tensor(y_test)).float()
+
+        # completeness stored as fractions (0.1, 0.2, ...) -> integer percentages (10, 20, ...)
+        levels = torch.round(torch.as_tensor(X_completeness, dtype=torch.float32) * 100).long()
+
+        res = {}
+        for level in torch.unique(levels).tolist():
+            mask = levels == level
+            res[level] = correct[mask].mean().item()
+        return res

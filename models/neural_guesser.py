@@ -21,9 +21,10 @@ class NeuralGuesser(PictionaryGuesser):
         ds = TensorDataset(X.unsqueeze(1).float(), y.long())   # (N,1,28,28) for Conv2d
         return DataLoader(ds, batch_size=self._batch_size, shuffle=shuffle)
 
-    def fit(self, X_train, y_train, X_val, y_val):
+    def fit(self, X_train, y_train, X_val=None, y_val=None):
         train_dataloader = self._loader(X_train, y_train, shuffle=True)
-        val_dataloader = self._loader(X_val, y_val, shuffle=False)
+        has_val = X_val is not None and y_val is not None
+        val_dataloader = self._loader(X_val, y_val, shuffle=False) if has_val else None
         loss_fn = nn.CrossEntropyLoss()
         opt = torch.optim.Adam(self._net.parameters(), lr=self._lr)
         best_acc, best_state = -1.0, None
@@ -40,6 +41,11 @@ class NeuralGuesser(PictionaryGuesser):
                 opt.step()
                 total += loss.item() * len(x_batch)
             train_loss = total / len(train_dataloader.dataset)
+            self._history["train_loss"].append(train_loss)
+
+            if not has_val:     # no validation data: keep training, no checkpointing
+                print(f"epoch {epoch+1}: train {train_loss:.3f}")
+                continue
 
             # --- validation pass ---
             self._net.eval()
@@ -54,7 +60,6 @@ class NeuralGuesser(PictionaryGuesser):
             val_acc = correct / len(val_dataloader.dataset)
 
             # --- logging + best checkpoint ---
-            self._history["train_loss"].append(train_loss)
             self._history["val_loss"].append(val_loss)
             self._history["val_acc"].append(val_acc)
             if val_acc > best_acc:
@@ -62,7 +67,8 @@ class NeuralGuesser(PictionaryGuesser):
                 best_state = copy.deepcopy(self._net.state_dict())
             print(f"epoch {epoch+1}: train {train_loss:.3f} | val {val_loss:.3f} | acc {val_acc:.3f}")
 
-        self._net.load_state_dict(best_state)
+        if best_state is not None:      # None when there was no validation data
+            self._net.load_state_dict(best_state)
         return self
 
     def predict_proba(self, drawings : torch.Tensor):

@@ -7,6 +7,7 @@ class QuickDrawDataSet(Dataset):
         keep = data["completeness"] >= min_completeness   # optional: drop near-empty drawings
         self.images = data["images"][keep]
         self.labels = data["labels"][keep]
+        self.completness = data["completeness"][keep]
         self.classes = data["classes"]
 
     def __len__(self):
