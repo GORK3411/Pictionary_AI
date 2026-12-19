@@ -1,3 +1,3 @@
-from .cnn import TinyCNN
+from .cnn import TinyCNN, MediumCNN, BigCNN, GiantCNN
 
-__all__ = ["TinyCNN"]
+__all__ = ["TinyCNN", "MediumCNN", "BigCNN", "GiantCNN"]

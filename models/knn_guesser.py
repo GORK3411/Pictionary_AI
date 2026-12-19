@@ -33,9 +33,19 @@ class KnnGuesser(PictionaryGuesser):
         return torch.stack(predictions)
 
     def save(self, path):
-        return super().save(path)
+        torch.save({
+            "X": self._X,                 # (N, 784) stored training vectors
+            "y": self._y,                 # (N,) labels
+            "k": self.k,
+            "classes": self._classes,     # so predict() can map indices back to words
+        }, path)
 
     def load(self, path):
-        return super().load(path)
+        checkpoint = torch.load(path, map_location="cpu")
+        self._X = checkpoint["X"]
+        self._y = checkpoint["y"]
+        self.k = checkpoint["k"]
+        self._classes = checkpoint["classes"]
+        return self
 
     
