@@ -63,14 +63,14 @@ def drawing_to_image(drawing, size=28):
             draw_line(image, x0, y0, x1, y1)
     return image
 
-def create_dataset(outdir ,split_path , cleaned_path):
-    if not os.path.exists(cleaned_path):
-        raise FileNotFoundError(f"cleaned file not found: {cleaned_path}")
-    if not os.path.exists(split_path):
-        raise FileNotFoundError(f"split file not found: {split_path}")
+def create_dataset(outdir ,split_file_path , cleaned_file_path):
+    if not os.path.exists(cleaned_file_path):
+        raise FileNotFoundError(f"cleaned file not found: {cleaned_file_path}")
+    if not os.path.exists(split_file_path):
+        raise FileNotFoundError(f"split file not found: {split_file_path}")
     os.makedirs(outdir, exist_ok=True)
 
-    with open(split_path,"r") as f:
+    with open(split_file_path,"r") as f:
         splits = json.load(f)
 
     res = {}
@@ -79,9 +79,9 @@ def create_dataset(outdir ,split_path , cleaned_path):
         splits[s] = set(splits[s])
         res[s] = []
 
-    print("drawing images from", cleaned_path)
+    print("drawing images from", cleaned_file_path)
     drawn = 0
-    with open(cleaned_path,"r") as f:
+    with open(cleaned_file_path,"r") as f:
         for line in f:
             record = json.loads(line)
             classes.add(record["word"])

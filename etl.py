@@ -1,11 +1,13 @@
 import argparse
-from constants import CATEGORIES_PATH,RAW_DATA_PATH,PROCESSED_DATA_PATH
+from constants import CATEGORIES_PATH,RAW_DATA_PATH,PROCESSED_DATA_PATH,SPLIT_PATH
 import category_util
 import urllib.request, urllib.parse
 import os
 import json
 import copy
 import math
+from split import split
+from image_dataset_creator import create_dataset
 """
 inputs:
 - categories: list containing categories name
@@ -149,8 +151,7 @@ if __name__ == "__main__":
                 counter+=1
                 if counter>=images_per_category:
                     break
-    """
-    print(size)
-    out_file = full_process(size,images_per_category,max_rec)
-    print(f"done, saved to {out_file}")
-    """
+
+    os.makedirs(SPLIT_PATH,exist_ok=True)
+    split_file = split(cleaned_path,SPLIT_PATH)
+    create_dataset(SPLIT_PATH,split_file,cleaned_path)

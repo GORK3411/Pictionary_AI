@@ -41,5 +41,6 @@ def split(input_file, out_dir, seed = SEED):
     out_file = os.path.join(out_dir,"split.json")
     with open(out_file,"w") as f:
         json.dump(data,f,indent=4)
+    return out_file
 
     
