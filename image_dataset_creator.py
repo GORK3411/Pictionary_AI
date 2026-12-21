@@ -1,4 +1,4 @@
-from constants import CLEANED_PATH,SPLIT_PATH,PROCESSED_DATA_PATH
+from constants import CLEANED_PATH
 import os
 import json
 import torch
@@ -47,9 +47,10 @@ def show_image(image, title=None):
 
     description:
     create a size x size image (0 = empty, 1 = filled) by drawing every stroke of the drawing
+    the image is uint8 (1 byte per pixel instead of 4 for float32), convert it with .float() before using it in a model
 """
 def drawing_to_image(drawing, size=28):
-    image = torch.zeros(size, size)
+    image = torch.zeros(size, size, dtype=torch.uint8)
     scale = (size - 1) / 255
     for stroke in drawing:
         xs = stroke[0]
@@ -62,11 +63,14 @@ def drawing_to_image(drawing, size=28):
             draw_line(image, x0, y0, x1, y1)
     return image
 
-def main():
-    if not os.path.exists(CLEANED_PATH) or not os.path.exists(SPLIT_PATH):
-        exit() 
+def create_dataset(outdir ,split_path , cleaned_path):
+    if not os.path.exists(cleaned_path):
+        raise FileNotFoundError(f"cleaned file not found: {cleaned_path}")
+    if not os.path.exists(split_path):
+        raise FileNotFoundError(f"split file not found: {split_path}")
+    os.makedirs(outdir, exist_ok=True)
 
-    with open(SPLIT_PATH,"r") as f:
+    with open(split_path,"r") as f:
         splits = json.load(f)
 
     res = {}
@@ -75,9 +79,9 @@ def main():
         splits[s] = set(splits[s])
         res[s] = []
 
-    print("drawing images from", CLEANED_PATH)
+    print("drawing images from", cleaned_path)
     drawn = 0
-    with open(CLEANED_PATH,"r") as f:
+    with open(cleaned_path,"r") as f:
         for line in f:
             record = json.loads(line)
             classes.add(record["word"])
@@ -97,7 +101,7 @@ def main():
     word_to_idx = {w: i for i, w in enumerate(classes)}
 
     for s in res:
-        cur_path = os.path.join(PROCESSED_DATA_PATH,s+".pt")
+        cur_path = os.path.join(outdir,s+".pt")
         images = []
         labels = []
         completeness = []
@@ -114,10 +118,5 @@ def main():
             },cur_path)
         print("saved", len(images), s, "images to", cur_path)
             
-        
-
-    
-
-main()
 
         

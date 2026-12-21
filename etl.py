@@ -6,7 +6,7 @@ import urllib.request, urllib.parse
 import os
 import json
 import copy
-
+import math
 """
 inputs:
 - categories: list containing categories name
@@ -41,9 +41,10 @@ using the original drawing, create an array where each item has the following va
 - drawing: the partial drawing, in the same format as the original dataset:
   a list of strokes, each stroke being [[x0, x1, ...], [y0, y1, ...]]
 """
-def transform(raw_record,max_rec):
-    
-    add_to_ratio = 1/max_rec
+def transform(raw_record,max_rec = math.inf):
+
+    #max_rec = inf means no limit: a record is saved at every point
+    add_to_ratio = 0 if math.isinf(max_rec) else 1/max_rec
     res = []
     
     total_pixel_count = 0
@@ -73,7 +74,8 @@ def transform(raw_record,max_rec):
                     #"recognized":raw_record["recognized"],
                     "drawing":copy.deepcopy(draw),
                 })
-                while(ratio>= threshold):
+                #with no limit the threshold stays at 0 (adding 0 would loop forever)
+                while(add_to_ratio > 0 and ratio>= threshold):
                     threshold+=add_to_ratio
     return res
 
@@ -113,6 +115,45 @@ def load(records,file_path):
         
 
 """
+format a number for the file name: 10.0 -> "10", inf -> "inf"
+"""
+def format_param(value):
+    if math.isinf(value):
+        return "inf"
+    return str(int(value))
+
+"""
+returns the path of the saved file: out_dir/cleaned_<size>_<images_per_category>_<max_rec>.ndjson
+"""
+def full_process(size , images_per_category = math.inf, max_rec = math.inf, out_dir = PROCESSED_DATA_PATH):
+    categories_path = CATEGORIES_PATH/(str(size)+".txt")
+
+    if(not categories_path.exists()):
+        raise FileNotFoundError(f"no categories file for size {size}: {categories_path}")
+    categories = c.get_categories(categories_path)
+    extract(categories)
+
+    #NOTE: a file with the same parameters is overwritten
+    file_name = f"cleaned_{size}_{format_param(images_per_category)}_{format_param(max_rec)}.ndjson"
+    cur_out_file = os.path.join(out_dir, file_name)
+    os.makedirs(out_dir, exist_ok=True)
+    with open(cur_out_file,"w"):
+                pass
+    for cat in categories:
+    
+        cur_in_file = os.path.join(RAW_DATA_PATH,f"{cat}.ndjson")
+        counter = 0
+    
+        with open(cur_in_file,"r") as f:
+            for line in f:
+                raw_record = json.loads(line)
+                processed_records = transform(raw_record,max_rec)
+                load(processed_records,cur_out_file)
+                counter+=1
+                if counter>=images_per_category:
+                    break
+    return cur_out_file
+"""
 size is how many categories we want
 image_per_category is how images from the original dataset we want for each category
 max_rec is how many record we can generate from one image
@@ -121,38 +162,15 @@ max_rec is how many record we can generate from one image
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
 
-    parser.add_argument("size",type=int,default=10)
-    parser.add_argument("images_per_category",type=int,default=10)
-    parser.add_argument("max_rec",type=int,default=10)
+    #nargs="?" makes the positional arguments optional so the defaults are used
+    #type=float so "inf" can be passed for no limit
+    parser.add_argument("size",type=int,nargs="?",default=10)
+    parser.add_argument("images_per_category",type=float,nargs="?",default=10)
+    parser.add_argument("max_rec",type=float,nargs="?",default=10)
     args = parser.parse_args()
     size = args.size
     images_per_category = args.images_per_category
     max_rec = args.max_rec
     print(size)
-    categories_path = CATEGORIES_PATH/(str(size)+".txt")
-
-    if(not categories_path.exists()):
-        exit()
-    categories = c.get_categories(categories_path)
-    extract(categories)
-    
-    cur_out_file = os.path.join(PROCESSED_DATA_PATH,"cleaned.ndjson")
-    with open(cur_out_file,"w"):
-                pass
-    for cat in categories:
-        
-        cur_in_file = os.path.join(RAW_DATA_PATH,f"{cat}.ndjson")
-        counter = 0
-        
-       
-
-        with open(cur_in_file,"r") as f:
-            for line in f:
-                raw_record = json.loads(line)
-                processed_records = transform(raw_record,max_rec)
-                load(processed_records,cur_out_file)
-                counter+=1
-                if(counter>=images_per_category):
-                    break
-
-    print("done")
+    out_file = full_process(size,images_per_category,max_rec)
+    print(f"done, saved to {out_file}")

@@ -5,7 +5,7 @@ class QuickDrawDataSet(Dataset):
     def __init__(self, path, min_completeness=0.0):
         data = torch.load(path)
         keep = data["completeness"] >= min_completeness   # optional: drop near-empty drawings
-        self.images = data["images"][keep]
+        self.images = data["images"][keep].float()   # stored as uint8 on disk, models expect float
         self.labels = data["labels"][keep]
         self.completness = data["completeness"][keep]
         self.classes = data["classes"]
