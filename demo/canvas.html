@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Canvas</title>
+  <style>
+    body { margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; background: #eee; }
+    canvas { border: 1px solid #333; background: white; }
+  </style>
+</head>
+<body>
+  <canvas id="canvas" width="800" height="600"></canvas>
+
+  <script>
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    function circle(x, y, r) {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    function drawHouse() {
+      // Ground line
+      ctx.beginPath();
+      ctx.moveTo(0, 480);
+      ctx.lineTo(800, 480);
+      ctx.stroke();
+
+      // Sun
+      circle(680, 110, 60);
+
+      // Walls, roof, door, windows
+      ctx.strokeRect(250, 300, 250, 180);
+      ctx.beginPath();
+      ctx.moveTo(230, 300);
+      ctx.lineTo(375, 180);
+      ctx.lineTo(520, 300);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.strokeRect(350, 390, 50, 90);
+      ctx.strokeRect(275, 330, 50, 50);
+      ctx.strokeRect(425, 330, 50, 50);
+    }
+
+    function drawSmiley() {
+      circle(400, 300, 200);
+
+      // Eyes (filled)
+      ctx.beginPath();
+      ctx.arc(330, 240, 25, 0, Math.PI * 2);
+      ctx.arc(470, 240, 25, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Mouth
+      ctx.beginPath();
+      ctx.arc(400, 310, 110, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+    }
+
+    function drawTree() {
+      // Ground line
+      ctx.beginPath();
+      ctx.moveTo(0, 500);
+      ctx.lineTo(800, 500);
+      ctx.stroke();
+
+      // Trunk
+      ctx.strokeRect(370, 330, 60, 170);
+
+      // Leaves
+      circle(400, 250, 110);
+      circle(320, 300, 80);
+      circle(480, 300, 80);
+
+      // Apples
+      for (const [x, y] of [[360, 220], [440, 260], [330, 310], [470, 320], [400, 180]]) {
+        circle(x, y, 12);
+      }
+    }
+
+    function drawNight() {
+      // Crescent moon
+      ctx.beginPath();
+      // Outer arc, then the inner arc back (angles = where the two circles intersect)
+      ctx.arc(600, 150, 70, 0.185 * Math.PI, 1.441 * Math.PI);
+      ctx.arc(630, 130, 65, 1.271 * Math.PI, 0.356 * Math.PI, true);
+      ctx.closePath();
+      ctx.stroke();
+
+      // Stars (small filled dots)
+      for (let i = 0; i < 80; i++) {
+        ctx.beginPath();
+        ctx.arc(Math.random() * 800, Math.random() * 600, Math.random() * 2 + 1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    const drawings = [drawHouse, drawSmiley, drawTree, drawNight];
+    let current = 0;
+
+    function showNext() {
+      // White background, black strokes
+      ctx.fillStyle = "white";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = "black";
+      ctx.fillStyle = "black";
+      ctx.lineWidth = 5;
+
+      drawings[current]();
+      current = (current + 1) % drawings.length;
+    }
+
+    showNext();
+    setInterval(showNext, 2000);
+  </script>
+</body>
+</html>

@@ -1,28 +1,21 @@
-from playwright.sync_api import sync_playwright
-from PIL import Image, ImageOps
+from playwright.sync_api import sync_playwright, expect
 import io, time
 
 with sync_playwright() as p:
     browser = p.chromium.launch(headless=False)
     page = browser.new_page()
-    page.goto("https://skribbl.io/")
-    input("Join a game, then press Enter...")
+    page.goto(r"C:\Users\noela\Desktop\USJ M1 AI\Programation\project\demo\canvas.html")
+    canva = page.locator("canvas")
+    canva.wait_for(state="visible",timeout=0)
+    while True:
+        canva.screenshot(path="drawing.png")
+        time.sleep(3)
+        
+        
 
-    canvas = page.locator("canvas").first                   # verify selector
-    chat = page.locator("input[placeholder*='guess' i]")    # verify selector
-    guessed = set()
+    
+    #wait for text-show.span to change text
+    #if text != "choose a word" -> wait until overlay-content.style.top == -100%
 
     while True:
-        png = canvas.screenshot()
-        img = Image.open(io.BytesIO(png)).convert("L")
-        img = ImageOps.invert(img)            # skribbl: black on white → white on black
-        bbox = img.getbbox()                  # crop to the drawing
-        if bbox:
-            img = img.crop(bbox)
-            img = ImageOps.pad(img, (28, 28)) # keep aspect ratio
-            for word in predict(img):         # your model → top 3
-                if word not in guessed:
-                    chat.fill(word)
-                    chat.press("Enter")
-                    guessed.add(word)
-        time.sleep(3)
+        page.wait_for_timeout(1000)  # keeps the browser alive without burning CPU
