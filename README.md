@@ -103,3 +103,52 @@ results/exp_2026-12-22_14-30-00/
 In the score files, each row is a completion level and each column is a model. The last row, `total`, is the overall accuracy. In `<best model>_wrong_predictions.csv`, each row gives the index of the drawing in the test set, the true and predicted words, the model's confidence, the drawing's completeness and its top 3 guesses.
 
 The standard deviation is the sample standard deviation (divided by n − 1). The KNN is deterministic, so its standard deviation is 0.
+
+## Running the demo: `demo/prototype.py`
+
+### Requirements
+
+- The Python packages from `requirements.txt` (`pip install -r requirements.txt`).
+- The Chromium browser used by Playwright. Install it once with:
+
+  ```bash
+  python -m playwright install chromium
+  ```
+
+- The trained model `demo/model.pt` (a `BigCNN` trained on the 10 categories) and the category list `categories/10.txt`. Both are in the repository.
+
+### Usage
+
+From the project root:
+
+```bash
+python demo/prototype.py
+```
+
+or, equivalently:
+
+```bash
+python -m demo.prototype
+```
+
+A Chromium window opens on the drawing page. Draw on the canvas; the model's guesses also appear in the terminal. To stop the demo, close the browser window.
+
+## Running the tests: `tests/test_guessers.py`
+
+### Usage
+
+From the project root:
+
+```bash
+python -m pytest tests -q
+```
+
+The tests need `pytest` and `torch`. They build a tiny fake dataset (5 all-black "cat" drawings and 5 all-white "dog" drawings), so they need no data files and run in a few seconds.
+
+### What each test checks
+
+| Test                        | What it checks                                                                                                                |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `test_knn_predicts_words`   | `KnnGuesser.predict` returns the right words (`"cat"`, `"dog"`) and `score` gives an accuracy of 1.0.                         |
+| `test_save_load_roundtrip`  | A model saved with `save` and reloaded with `load` gives the same `predict_proba` output as the original.                     |
+| `test_score_dict_buckets`   | `score_dict` puts completeness values 0.1 and 1.0 in the buckets `10` and `100`, and adds the `"total"` key with the overall accuracy. |
