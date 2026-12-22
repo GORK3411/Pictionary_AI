@@ -39,14 +39,15 @@ Each line of the output is one record:
 
 ## Running the main experiment: `experiment.py`
 
-`experiment.py` trains and compares every model (the KNN baseline and the four CNNs) once per seed. It then reports the mean and standard deviation of their accuracy over the seeds.
+`experiment.py` trains and compares the models listed in a configuration file once per seed. It then reports the mean and standard deviation of their accuracy over the seeds.
 
 ### Usage
 
 Run it from the project root, so that the relative paths in the config resolve:
 
 ```bash
-python experiment.py configs/main_config.json
+python experiment.py configs/main_config.json      # KNN baseline and the four CNNs
+python experiment.py configs/dropout_config.json   # BigCNN against BigCNNDropout with several dropout rates
 ```
 
 The script needs `train.pt`, `val.pt` and `test.pt` in the folder given by `split_directory`.
@@ -59,7 +60,17 @@ Each experiment is one JSON file in `configs/`. To run a new experiment, write a
 {
   "split_directory": "data\\split",
   "completeness": 0,
-  "seeds": [31, 42, 53]
+  "seeds": [31, 42, 53],
+  "models": [
+    { "name": "knn", "type": "knn", "params": { "k": 10 } },
+    { "name": "BigCNN", "type": "BigCNN" },
+    {
+      "name": "BigCNNDropout_c0.1_f0.3",
+      "type": "BigCNNDropout",
+      "params": { "lr": 0.001, "epochs": 15 },
+      "network_params": { "conv_dropout": 0.1, "fc_dropout": 0.3 }
+    }
+  ]
 }
 ```
 
@@ -68,12 +79,57 @@ Each experiment is one JSON file in `configs/`. To run a new experiment, write a
 | `split_directory` | Folder holding `train.pt`, `val.pt` and `test.pt`                               |
 | `completeness`    | Drawings below this completeness (0 to 1) are dropped; `0` keeps every drawing |
 | `seeds`           | One full run (training and evaluation of every model) per seed                  |
+| `models`          | The models to train and compare, one entry per model (see below)                |
+
+#### Model entries
+
+Each entry of `models` describes one model:
+
+| Key              | Required | Meaning                                                                                                                  |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `type`           | yes      | Which model to build: `knn`, `TinyCNN`, `MediumCNN`, `BigCNN`, `BigCNNDropout` or `GiantCNN`                             |
+| `name`           | no       | Label of the model in the CSV columns, the graphs and the `.pt` file names. Defaults to `type`. Each name must be unique. |
+| `params`         | no       | Settings of the model's training (see below). Anything left out keeps its default value.                                 |
+| `network_params` | no       | Settings of the network's layers, for the CNNs only. Anything left out keeps its default value.                          |
+
+A plain string is a short form for an entry with only a `type`: `"BigCNN"` is the same as `{ "type": "BigCNN" }`.
+
+The same `type` can appear several times with different settings, as long as each entry has its own `name`. For example, `configs/dropout_config.json` trains `BigCNNDropout` with several dropout rates. A name that describes the settings (`BigCNNDropout_c0.1_f0.3`: conv dropout 0.1, fc dropout 0.3) makes the results easier to read.
+
+Settings accepted in `params`:
+
+| Model type | Setting      | Default | Meaning                                       |
+| ---------- | ------------ | ------- | --------------------------------------------- |
+| `knn`      | `k`          | `5`     | Number of neighbours that vote                |
+| `knn`      | `batch_size` | `512`   | Number of drawings compared at once           |
+| any CNN    | `lr`         | `0.001` | Learning rate of Adam                         |
+| any CNN    | `epochs`     | `10`    | Number of passes over the training set        |
+| any CNN    | `batch_size` | `128`   | Number of drawings per training step          |
+
+Settings accepted in `network_params`:
+
+| Model type      | Setting        | Default | Meaning                                                      |
+| --------------- | -------------- | ------- | ------------------------------------------------------------ |
+| `BigCNNDropout` | `conv_dropout` | `0.1`   | Share of feature maps dropped after each convolution block   |
+| `BigCNNDropout` | `fc_dropout`   | `0.5`   | Share of features dropped before the final linear layer      |
+
+`TinyCNN`, `MediumCNN`, `BigCNN` and `GiantCNN` have no `network_params`.
+
+The script checks the configuration before it loads the data. It stops with an error if a `type` is unknown, if two entries have the same `name`, or if a setting name is misspelled. So a mistake shows up at once, not after the first models have trained. Keep at least one CNN in `models`: the wrong predictions are saved for the best CNN.
+
+#### Adding a new network
+
+1. Write the new `nn.Module` in `neural_networks/cnn.py`. Its constructor takes `num_classes` first, then any setting you want to change from the configuration as a keyword argument with a default value.
+2. Export it in `neural_networks/__init__.py`.
+3. Add it to the `NETWORKS` dictionary at the top of `experiment.py`. The key is the `type` used in the configuration.
+
+The training loop doesn't change.
 
 ### What it does
 
 For each seed:
 
-1. Sets the seed, builds the five models and trains them. The CNNs keep their best checkpoint by validation accuracy.
+1. Sets the seed, builds the models listed in `models` and trains them. The CNNs keep their best checkpoint by validation accuracy.
 2. Scores every model on the test set, overall and by completion level (10%, 20%, …, 100%).
 3. Saves the loss and accuracy curves of the CNNs.
 4. Picks the CNN with the best validation accuracy and saves all its wrong predictions on the test set.
@@ -86,6 +142,7 @@ Every run writes to a new folder, `results/exp_<date>_<time>/`:
 
 ```
 results/exp_2026-12-22_14-30-00/
+  config.json                       copy of the configuration used for this run
   mean_scores_percentage.csv        mean accuracy (%) over the seeds
   std_scores_percentage.csv         standard deviation (%) over the seeds
   seeds/
@@ -100,7 +157,7 @@ results/exp_2026-12-22_14-30-00/
     seed42/ ...
 ```
 
-In the score files, each row is a completion level and each column is a model. The last row, `total`, is the overall accuracy. In `<best model>_wrong_predictions.csv`, each row gives the index of the drawing in the test set, the true and predicted words, the model's confidence, the drawing's completeness and its top 3 guesses.
+In the score files, each row is a completion level and each column is a model, named by its `name` in the configuration. The last row, `total`, is the overall accuracy. In `<best model>_wrong_predictions.csv`, each row gives the index of the drawing in the test set, the true and predicted words, the model's confidence, the drawing's completeness and its top 3 guesses.
 
 The standard deviation is the sample standard deviation (divided by n − 1). The KNN is deterministic, so its standard deviation is 0.
 

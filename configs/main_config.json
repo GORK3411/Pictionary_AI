@@ -1,5 +1,12 @@
 {
   "split_directory": "data\\split",
   "completeness": 0,
-  "seeds": [31, 42, 53]
+  "seeds": [31, 42, 53],
+  "models": [
+    {"name": "knn", "type": "knn", "params": {"k": 10}},
+    {"name": "TinyCNN", "type": "TinyCNN"},
+    {"name": "MediumCNN", "type": "MediumCNN"},
+    {"name": "BigCNN", "type": "BigCNN"},
+    {"name": "GiantCNN", "type": "GiantCNN"}
+  ]
 }

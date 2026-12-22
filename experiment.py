@@ -7,6 +7,13 @@ Config keys:
     split_directory   folder holding train.pt, val.pt and test.pt
     completeness      minimum completeness kept by QuickDrawDataSet (0 keeps every drawing)
     seeds             list of seeds, the whole experiment is run once per seed
+    models            list of models to train and compare, one object per model:
+                          type            "knn" or a key of NETWORKS (TinyCNN, BigCNNDropout...)
+                          name            label in the CSVs, plots and .pt files (optional, defaults to type, must be unique)
+                          params          keyword arguments of the guesser: k, batch_size for knn;
+                                          lr, epochs, batch_size for a CNN (optional)
+                          network_params  keyword arguments of the network, e.g. fc_dropout (optional, CNNs only)
+                      a plain string such as "BigCNN" is shorthand for {"type": "BigCNN"}
 """
 import os
 import csv
@@ -20,7 +27,48 @@ import matplotlib.pyplot as plt
 
 from quick_draw_dataset import QuickDrawDataSet
 from models import PictionaryGuesser, KnnGuesser, NeuralGuesser
-from neural_networks import TinyCNN, MediumCNN, BigCNN, GiantCNN
+from neural_networks import TinyCNN, MediumCNN, BigCNN, BigCNNDropout, GiantCNN
+
+# the network "type"s allowed in the config, each mapped to its class ("knn" has no network, see build_model)
+NETWORKS = {
+    "TinyCNN": TinyCNN,
+    "MediumCNN": MediumCNN,
+    "BigCNN": BigCNN,
+    "BigCNNDropout": BigCNNDropout,
+    "GiantCNN": GiantCNN,
+}
+MODEL_TYPES = ["knn"] + list(NETWORKS)
+
+
+def normalize_spec(entry):
+    """Turn one entry of the config's "models" list into a full spec dict.
+
+    A plain string such as "BigCNN" is shorthand for {"type": "BigCNN"}.
+    Missing keys get their defaults: name = type, params = {}, network_params = {}.
+    """
+    if isinstance(entry, str):
+        entry = {"type": entry}
+    if "type" not in entry:
+        raise ValueError(f"model entry {entry} has no 'type', choose from {MODEL_TYPES}")
+    return {
+        "type": entry["type"],
+        "name": entry.get("name", entry["type"]),
+        "params": entry.get("params", {}),                  # guesser arguments (k, lr, epochs, batch_size...)
+        "network_params": entry.get("network_params", {}),  # network arguments (conv_dropout, fc_dropout...)
+    }
+
+
+def build_model(spec, classes) -> PictionaryGuesser:
+    """Build a fresh, untrained model from a normalized spec (called once per seed, so each seed gets new weights)."""
+    model_type = spec["type"]
+    if model_type == "knn":
+        if spec["network_params"]:
+            raise ValueError(f"model '{spec['name']}': knn has no network, remove its network_params")
+        return KnnGuesser(classes, **spec["params"])
+    if model_type in NETWORKS:
+        network = NETWORKS[model_type](len(classes), **spec["network_params"])
+        return NeuralGuesser(network, classes, **spec["params"])
+    raise ValueError(f"model '{spec['name']}': unknown type '{model_type}', choose from {MODEL_TYPES}")
 
 # one fixed color per model, so a model keeps the same color in every graph
 MODEL_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
@@ -113,6 +161,18 @@ def run_experiment(config):
     min_completeness = config["completeness"]
     split_path = config["split_directory"]
     seeds = config["seeds"]
+    specs = [normalize_spec(entry) for entry in config["models"]]
+    model_names = [s["name"] for s in specs]
+
+    # names are used as CSV columns and .pt file names, so two models cannot share one
+    duplicates = sorted({n for n in model_names if model_names.count(n) > 1})
+    if duplicates:
+        raise ValueError(f"duplicate model name(s) in config: {duplicates}, give each entry its own 'name'")
+
+    # dry run: build every model once (cheap, no training), so an unknown type or a misspelled
+    # argument fails now instead of after the earlier models have trained
+    for s in specs:
+        build_model(s, ["dummy_class_a", "dummy_class_b"])
 
     #load dataset
     train_set = QuickDrawDataSet(os.path.join(split_path, "train.pt"), min_completeness)
@@ -134,6 +194,12 @@ def run_experiment(config):
     seeds_path = os.path.join(experiminent_path, "seeds")
     os.makedirs(seeds_path, exist_ok=True)
 
+    # keep the config next to the results, so each experiment folder records its hyperparameters
+    config_copy_path = os.path.join(experiminent_path, "config.json")
+    with open(config_copy_path, "w") as f:
+        json.dump(config, f, indent=2)
+    print("saved to", config_copy_path)
+
     all_seed_path = []
     all_dicts = []      # one entry per seed: the list of score_dicts of every model (fractions, not rounded)
     for seed in seeds:
@@ -141,16 +207,9 @@ def run_experiment(config):
         all_seed_path.append(cur_seed_path)
         os.makedirs(cur_seed_path, exist_ok=True)
 
-        #create the models with the seed
+        #create the models listed in the config, with the seed
         torch.manual_seed(seed)
-        models : list[PictionaryGuesser] = [
-        KnnGuesser(train_set.classes, 10),
-        NeuralGuesser(TinyCNN(len(train_set.classes)), train_set.classes),
-        NeuralGuesser(MediumCNN(len(train_set.classes)), train_set.classes),
-        NeuralGuesser(BigCNN(len(train_set.classes)), train_set.classes),
-        NeuralGuesser(GiantCNN(len(train_set.classes)), train_set.classes),
-        ]
-        model_names = ["knn", "TinyCNN", "MediumCNN", "BigCNN", "GiantCNN"]
+        models : list[PictionaryGuesser] = [build_model(s, train_set.classes) for s in specs]
 
         #train and save
         models_path = os.path.join(cur_seed_path, "models")

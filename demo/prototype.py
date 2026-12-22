@@ -12,7 +12,7 @@ ROOT = DEMO_DIR.parent
 sys.path.insert(0, str(ROOT))
 
 from models import NeuralGuesser
-from neural_networks import BigCNN
+from neural_networks import BigCNNDropout
 from category_util import get_categories
 
 HTML_PATH = DEMO_DIR / "draw.html"
@@ -61,7 +61,8 @@ def image_to_arr(img, size=SIZE):
 
 with sync_playwright() as p:
     categories = get_categories(10)
-    model = NeuralGuesser(BigCNN(len(categories)), categories)
+    # dropout rates do not matter here: load() switches to eval mode, which turns dropout off
+    model = NeuralGuesser(BigCNNDropout(len(categories)), categories)
     model.load(MODEL_PATH)      # also restores the class order used in training
 
     # no_viewport=True lets the page use the whole window instead of playwright's default 1280x720
@@ -106,4 +107,4 @@ with sync_playwright() as p:
                 print("guess:", guess, model.top_guesses(im_arr))
                 last_guess = guess
 
-        page.wait_for_timeout(1000)     # like time.sleep, but lets playwright keep handling events
+        page.wait_for_timeout(500)     # like time.sleep, but lets playwright keep handling events

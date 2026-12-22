@@ -1,0 +1,23 @@
+{
+  "split_directory": "data\\split",
+  "completeness": 0,
+  "seeds": [31, 42, 53],
+  "models": [
+    { "name": "BigCNN", "type": "BigCNN" },
+    {
+      "name": "BigCNNDropout_c0.1_f0.5",
+      "type": "BigCNNDropout",
+      "network_params": { "conv_dropout": 0.1, "fc_dropout": 0.5 }
+    },
+    {
+      "name": "BigCNNDropout_c0.3_f0.5",
+      "type": "BigCNNDropout",
+      "network_params": { "conv_dropout": 0.3, "fc_dropout": 0.5 }
+    },
+    {
+      "name": "BigCNNDropout_c0.1_f0.3",
+      "type": "BigCNNDropout",
+      "network_params": { "conv_dropout": 0.1, "fc_dropout": 0.3 }
+    }
+  ]
+}

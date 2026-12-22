@@ -41,7 +41,7 @@ Hyperparameters (k, learning rate, epochs, batch size…) are passed to each cla
 
 `models/neural_guesser.py` — `NeuralGuesser(network, classes, lr=1e-3, epochs=10, batch_size=128)`
 
-- Holds any PyTorch `nn.Module` as `self._net` and moves it to `cuda` if available, otherwise `cpu` (`self._device`). The networks only define their layers and `forward`. They are in `neural_networks/cnn.py` (`TinyCNN`, `MediumCNN`, `BigCNN`, `GiantCNN`).
+- Holds any PyTorch `nn.Module` as `self._net` and moves it to `cuda` if available, otherwise `cpu` (`self._device`). The networks only define their layers and `forward`. They are in `neural_networks/cnn.py` (`TinyCNN`, `MediumCNN`, `BigCNN`, `BigCNNDropout`, `GiantCNN`). `BigCNNDropout(num_classes, conv_dropout=0.1, fc_dropout=0.5)` is `BigCNN` with `Dropout2d` after each conv block and `Dropout` before the classifier.
 - It sets `self._classes` itself and does not call `super().__init__`.
 - **history** (property): `{"train_loss": [...], "val_loss": [...], "val_acc": [...]}`, one entry per epoch, read by the loss-curve plots (C5).
 - **fit**: the training loop, written once for every network:
@@ -60,3 +60,4 @@ Hyperparameters (k, learning rate, epochs, batch size…) are passed to each cla
 - **Evaluator**: accuracy overall and by completion level (10%–100%), and the error analysis. Overall and per-level accuracy are provided by `score` / `score_dict` on the base class. It only relies on `predict_proba` (directly or through those methods), so it works for every guesser.
 - **Data class**: loading, the split, selecting which completion levels go into training (all levels vs 100% only — the twist), and augmentation, which is precomputed once before training. Returns `X`, `y` tensors, plus the completeness of each drawing for `score_dict`.
 - **main**: reads the config, builds the objects and calls them. It contains no logic.
+- **Config models** (`experiment.py`): each entry of the config's `"models"` list is `{"type", "name", "params", "network_params"}`. `type` is `"knn"` or a key of `NETWORKS`. `name` (defaults to `type`, must be unique) labels the CSVs, plots and `.pt` files. `params` go to the guesser's constructor (`k`, `lr`, `epochs`, `batch_size`), `network_params` to the network's (e.g. `fc_dropout`). `build_model` builds a fresh model per seed, and every entry is built once as a dry run before training, so a wrong argument fails immediately. The config is copied to `results/exp_*/config.json`.
